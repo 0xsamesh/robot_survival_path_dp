@@ -1,0 +1,37 @@
+# ---- Docs & notes: keep locally, do NOT push ----
+*.pdf
+*.docx
+*.pptx
+!README.md
+
+# ---- Replit platform internals (not part of the project) ----
+.local/
+.agents/
+.replit
+replit.nix
+.config/
+
+# ---- Replit input dump (old duplicate copies + screenshots, not the project) ----
+attached_assets/
+
+# ---- PDF study-guide tooling: builds local-only docs, keep off GitHub ----
+generate_pdf.js
+generate_full_pdf.js
+package.json
+package-lock.json
+
+# ---- Archives / dumps ----
+*.zip
+*.rar
+zipFile.zip
+unzipped/
+
+# ---- Node ----
+node_modules/
+npm-debug.log*
+
+# ---- OS / editor cruft ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

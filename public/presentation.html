@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CS 702 — Robot Energy Survival Path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    --gold:    #f5a623;
+    --gold-dim:#c47f10;
+    --emerald: #10b981;
+    --rose:    #f43f5e;
+    --bg:      #0a0a0f;
+    --surface: #12121a;
+    --surface2:#1c1c28;
+    --border:  #2a2a3a;
+    --text:    #f0ede8;
+    --muted:   #8a8a9a;
+}
+
+html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+}
+
+/* ── Slide container ── */
+.deck {
+    position: relative;
+    width: 100vw; height: 100vh;
+}
+
+.slide {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+}
+.slide.active {
+    opacity: 1;
+    pointer-events: all;
+}
+
+/* ── Nav bar ── */
+#nav {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 16px; align-items: center;
+    background: rgba(18,18,26,0.92);
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    padding: 8px 20px;
+    z-index: 99;
+    backdrop-filter: blur(8px);
+}
+#nav button {
+    background: none; border: none; cursor: pointer;
+    color: var(--gold); font-size: 1.1rem; padding: 4px 8px;
+    border-radius: 8px; transition: background 0.15s;
+}
+#nav button:hover { background: rgba(245,166,35,0.15); }
+#nav button:disabled { color: var(--muted); cursor: default; }
+#slideCounter { font-size: 0.82rem; color: var(--muted); min-width: 60px; text-align: center; }
+#nav .home-btn { font-size: 0.78rem; color: var(--muted); text-decoration: none; padding: 4px 10px; border-radius: 8px; transition: background 0.15s; }
+#nav .home-btn:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+/* ── Progress bar ── */
+#progressBar {
+    position: fixed; top: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, var(--gold), var(--emerald));
+    transition: width 0.35s ease;
+    z-index: 100;
+}
+
+/* ── Typography ── */
+.tag {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 12px;
+    border: 1px solid rgba(245,166,35,0.3);
+    padding: 3px 12px; border-radius: 20px;
+    display: inline-block;
+}
+h1 {
+    font-size: 3.2rem; font-weight: 700;
+    color: var(--text); line-height: 1.1;
+    margin-bottom: 16px;
+    text-align: center;
+}
+h1 .accent { color: var(--gold); }
+h2 {
+    font-size: 2rem; font-weight: 700;
+    color: var(--text); margin-bottom: 8px;
+    text-align: left; width: 100%;
+}
+h2 .accent { color: var(--gold); }
+.subtitle {
+    font-size: 1rem; color: var(--muted);
+    text-align: center; max-width: 620px;
+    line-height: 1.6;
+}
+.rule { width: 60px; height: 3px; background: linear-gradient(90deg,var(--gold),var(--emerald)); border-radius: 2px; margin: 16px 0; }
+
+/* ── Cards & layout ── */
+.card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px 26px;
+}
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 100%; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; width: 100%; }
+.content-block { width: 100%; max-width: 920px; }
+
+/* ── Checklist ── */
+.checklist { list-style: none; display: flex; flex-direction: column; gap: 13px; }
+.checklist li {
+    display: flex; align-items: flex-start; gap: 12px;
+    font-size: 0.95rem; line-height: 1.5;
+}
+.check-num {
+    min-width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(245,166,35,0.15); border: 1.5px solid var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; font-weight: 700; color: var(--gold);
+    flex-shrink: 0; margin-top: 1px;
+}
+.check-body strong { color: var(--text); }
+.check-body span { color: var(--muted); font-size: 0.87rem; display: block; }
+
+/* ── Code block ── */
+pre {
+    background: #0d0d15; border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 22px;
+    font-size: 0.82rem; line-height: 1.65;
+    overflow-x: auto; color: #c9d1d9;
+    font-family: 'Fira Code', 'Consolas', monospace;
+    white-space: pre;
+    width: 100%;
+}
+pre .kw  { color: #ff7b72; }
+pre .fn  { color: #79c0ff; }
+pre .cm  { color: #6a737d; }
+pre .nm  { color: #f8c555; }
+pre .st  { color: #a5d6ff; }
+pre .op  { color: #e3b341; }
+
+/* ── Formula box ── */
+.formula {
+    background: rgba(245,166,35,0.08); border: 1.5px solid rgba(245,166,35,0.3);
+    border-radius: 12px; padding: 18px 26px;
+    text-align: center; font-size: 1.1rem; line-height: 1.8;
+    color: var(--text);
+}
+.formula .f-main { font-size: 1.25rem; font-weight: 700; color: var(--gold); display: block; }
+.formula .f-note { font-size: 0.82rem; color: var(--muted); margin-top: 4px; display: block; }
+
+/* ── Blowup chart ── */
+.blowup-row {
+    display: grid; grid-template-columns: 58px 1fr 1fr;
+    gap: 6px; align-items: center;
+}
+.blowup-label { font-size: 0.76rem; color: var(--muted); font-weight: 600; text-align: right; padding-right: 8px; }
+.bar-wrap { position: relative; height: 20px; background: rgba(255,255,255,0.04); border-radius: 4px; overflow: hidden; }
+.bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; opacity: 0.85; }
+.bar-val { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 0.69rem; font-weight: 700; color: #fff; }
+
+/* ── Complexity table ── */
+.c-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.c-table th { background: var(--surface2); color: var(--gold); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+.c-table td { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text); }
+.c-table tr:last-child td { border-bottom: none; }
+.c-table .bf-col { color: var(--rose); font-weight: 700; }
+.c-table .dp-col { color: var(--emerald); font-weight: 700; }
+
+/* ── Grid visual ── */
+.mini-grid { display: grid; gap: 4px; }
+.mc { width: 52px; height: 52px; border-radius: 8px; border: 1.5px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; }
+.mc .cv { font-size: 1.1rem; font-weight: 700; }
+
+/* ── Tag pills ── */
+.pill {
+    display: inline-block; padding: 4px 14px; border-radius: 20px;
+    font-size: 0.78rem; font-weight: 600; margin: 3px;
+}
+.pill-gold { background: rgba(245,166,35,0.15); color: var(--gold); border: 1px solid rgba(245,166,35,0.3); }
+.pill-emerald { background: rgba(16,185,129,0.15); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }
+.pill-rose { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }
+
+/* ── Bullet list ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.bullet-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; line-height: 1.5; }
+.bullet-list li::before { content: '→'; color: var(--gold); font-weight: 700; margin-top: 1px; flex-shrink: 0; }
+
+/* ── Divider line ── */
+.divider { width: 100%; height: 1px; background: var(--border); margin: 16px 0; }
+
+/* ── Big stat ── */
+.stat-block { text-align: center; }
+.stat-block .stat-num { font-size: 2.8rem; font-weight: 700; }
+.stat-block .stat-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+/* ── Title slide specific ── */
+.title-meta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 28px; }
+.title-member {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 18px;
+    font-size: 0.82rem; color: var(--text);
+}
+
+/* ── Conclusion bullets ── */
+.concl { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+.concl-item {
+    display: flex; gap: 16px; align-items: center;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 20px;
+}
+.concl-icon { font-size: 1.5rem; flex-shrink: 0; }
+.concl-text strong { display: block; color: var(--text); font-size: 0.95rem; }
+.concl-text span { color: var(--muted); font-size: 0.82rem; }
+
+/* ── Demo slide ── */
+.demo-link {
+    display: inline-block; margin-top: 24px; padding: 16px 40px;
+    background: linear-gradient(135deg, var(--gold), #e8940f);
+    color: #000; font-weight: 700; font-size: 1.05rem;
+    border-radius: 12px; text-decoration: none;
+    box-shadow: 0 0 30px rgba(245,166,35,0.3);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.demo-link:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(245,166,35,0.5); }
+
+/* ── Backgrounds per slide ── */
+.s-title { background: radial-gradient(ellipse at 40% 50%, rgba(245,166,35,0.07) 0%, transparent 70%), var(--bg); }
+.s-dark  { background: var(--bg); }
+
+/* ── Responsive tweaks ── */
+@media (max-width: 768px) {
+    .slide { padding: 32px 24px; }
+    h1 { font-size: 2rem; }
+    h2 { font-size: 1.4rem; }
+    .two-col { grid-template-columns: 1fr; }
+    .three-col { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div id="progressBar"></div>
+
+<div class="deck" id="deck">
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 1 — TITLE
+═══════════════════════════════════════════════ -->
+<section class="slide s-title active" data-slide="1">
+    <div style="text-align:center;">
+        <div class="tag">CS 702 — Design & Analysis of Algorithms</div>
+        <h1 style="margin-top:18px; font-size:3rem;">
+            🤖 <span class="accent">Robot Energy</span><br>Survival Path
+        </h1>
+        <p class="subtitle" style="margin-top:14px;">
+            Comparing <strong style="color:var(--rose)">Brute Force</strong> vs 
+            <strong style="color:var(--emerald)">Dynamic Programming</strong> for 
+            minimum starting energy in a grid
+        </p>
+        <div class="rule" style="margin: 20px auto;"></div>
+        <div class="title-meta">
+            <span class="title-member">📅 May 20, 2026</span>
+            <span class="title-member">⏱ 12-Minute Presentation</span>
+            <span class="title-member">📊 Assignment 3 — 10 Marks</span>
+        </div>
+        <div style="margin-top:28px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <span class="pill pill-gold">Optimization Problem</span>
+            <span class="pill pill-emerald">Bottom-Up DP</span>
+            <span class="pill pill-rose">Exponential → Polynomial</span>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 2 — PROBLEM STATEMENT
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="2">
+    <div class="content-block">
+        <div class="tag">Problem Statement</div>
+        <h2>The <span class="accent">Robot's Journey</span></h2>
+        <div class="rule"></div>
+        <div class="two-col" style="margin-top:20px; align-items:start;">
+            <div>
+                <ul class="bullet-list">
+                    <li>A robot starts at the <strong>top-left corner</strong> (0, 0) of an N×M grid</li>
+                    <li>It wants to reach the <strong>bottom-right corner</strong> (N-1, M-1)</li>
+                    <li>Each cell has an integer value — <strong style="color:var(--emerald)">positive (energy gain)</strong> or <strong style="color:var(--rose)">negative (energy drain)</strong></li>
+                    <li>Robot can only move <strong>RIGHT</strong> or <strong>DOWN</strong></li>
+                    <li>Energy must remain <strong style="color:var(--gold)">≥ 1 at every cell</strong>, or the robot dies</li>
+                    <li><strong>Goal:</strong> Find the <em>minimum</em> starting energy needed to survive</li>
+                </ul>
+                <div class="formula" style="margin-top:20px;">
+                    <span class="f-main">Minimize E₀ (starting energy)</span>
+                    <span class="f-note">Subject to: Energy ≥ 1 at every step along the path</span>
+                </div>
+            </div>
+            <div>
+                <div class="card" style="text-align:center;">
+                    <p style="font-size:0.75rem; color:var(--muted); margin-bottom:12px; letter-spacing:0.08em; text-transform:uppercase;">Example 4×4 Grid</p>
+                    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:5px; max-width:200px; margin:0 auto;">
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-2</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-3</span></div>
+                        <div class="mc" style="background:rgba(16,185,129,0.15); color:var(--emerald);"><span class="cv">+3</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-1</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-1</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-3</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-3</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-1</span></div>
+                        <div class="mc" style="background:rgba(16,185,129,0.15); color:var(--emerald);"><span class="cv">+1</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-1</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-3</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-1</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-3</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-1</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-2</span></div>
+                        <div class="mc" style="background:rgba(244,63,94,0.15); color:var(--rose);"><span class="cv">-3</span></div>
+                    </div>
+                    <p style="font-size:0.75rem; color:var(--muted); margin-top:12px;">
+                        Robot → ↓ → ↓ → ↓ → →<br>
+                        <span style="color:var(--gold);">Min starting energy = <strong>7</strong></span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 3 — ENERGY RULES
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="3">
+    <div class="content-block">
+        <div class="tag">Mechanics</div>
+        <h2>Energy <span class="accent">Rules</span></h2>
+        <div class="rule"></div>
+        <div class="two-col" style="margin-top:20px; align-items:start; gap:28px;">
+            <div style="display:flex; flex-direction:column; gap:14px;">
+                <div class="card" style="border-color:rgba(16,185,129,0.3);">
+                    <p style="font-size:0.75rem; color:var(--emerald); font-weight:700; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:8px;">✅ Energy Gain</p>
+                    <p style="font-size:0.9rem; color:var(--text); line-height:1.6;">When cell value is <strong style="color:var(--emerald)">positive</strong>, energy increases.<br/>
+                    Robot benefits and may need less starting energy.</p>
+                </div>
+                <div class="card" style="border-color:rgba(244,63,94,0.3);">
+                    <p style="font-size:0.75rem; color:var(--rose); font-weight:700; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:8px;">⚠️ Energy Drain</p>
+                    <p style="font-size:0.9rem; color:var(--text); line-height:1.6;">When cell value is <strong style="color:var(--rose)">negative</strong>, energy decreases.<br/>
+                    Robot must have enough energy to survive the step.</p>
+                </div>
+                <div class="card" style="border-color:rgba(245,166,35,0.3);">
+                    <p style="font-size:0.75rem; color:var(--gold); font-weight:700; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:8px;">⚡ The Hard Constraint</p>
+                    <p style="font-size:0.9rem; color:var(--text); line-height:1.6;">Energy must be <strong style="color:var(--gold)">≥ 1</strong> at every cell — including the start.<br/>
+                    Energy = 0 means the robot is dead.</p>
+                </div>
+            </div>
+            <div>
+                <div class="card" style="margin-bottom:14px;">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Energy Update Rule</p>
+                    <div class="formula">
+                        <span class="f-main">E_new = E_current + Grid[i][j]</span>
+                        <span class="f-note">Must satisfy: E_new ≥ 1 at every cell</span>
+                    </div>
+                </div>
+                <div class="card">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Total path length</p>
+                    <div class="formula">
+                        <span class="f-main">(N − 1) + (M − 1) = N + M − 2 steps</span>
+                        <span class="f-note">Fixed path length — only direction choices vary</span>
+                    </div>
+                </div>
+                <div class="card" style="margin-top:14px;">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Movement constraint</p>
+                    <p style="text-align:center; font-size:1.1rem; letter-spacing:0.05em; color:var(--text);">
+                        Only <strong style="color:var(--gold)">→ RIGHT</strong> &nbsp;or&nbsp; <strong style="color:var(--gold)">↓ DOWN</strong>
+                    </p>
+                    <p style="text-align:center; font-size:0.8rem; color:var(--muted); margin-top:6px;">No backtracking allowed</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 4 — WHY DP?
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="4">
+    <div class="content-block">
+        <div class="tag">Justification</div>
+        <h2>Why <span class="accent">Dynamic Programming</span>?</h2>
+        <div class="rule"></div>
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:20px;">This problem satisfies all 6 conditions for Dynamic Programming applicability:</p>
+        <ul class="checklist">
+            <li>
+                <div class="check-num">1</div>
+                <div class="check-body">
+                    <strong>Optimization Problem</strong>
+                    <span>We are <em>minimizing</em> the starting energy — this is a classic optimization objective.</span>
+                </div>
+            </li>
+            <li>
+                <div class="check-num">2</div>
+                <div class="check-body">
+                    <strong>Overlapping / Dependent Sub-problems</strong>
+                    <span>Cell (i, j) is reachable from both (i-1, j) and (i, j-1). Both sub-paths share this cell's solution — pure overlap.</span>
+                </div>
+            </li>
+            <li>
+                <div class="check-num">3</div>
+                <div class="check-body">
+                    <strong>Optimal Substructure</strong>
+                    <span>The minimum energy needed at (i, j) depends only on the minimum energies at its neighbors — sub-solutions combine to give the global optimum.</span>
+                </div>
+            </li>
+            <li>
+                <div class="check-num">4</div>
+                <div class="check-body">
+                    <strong>Recursive Definition</strong>
+                    <span>DP[i][j] = max(1, min(DP[i+1][j], DP[i][j+1]) − Grid[i][j]) — the recurrence is well-defined and non-circular.</span>
+                </div>
+            </li>
+            <li>
+                <div class="check-num">5</div>
+                <div class="check-body">
+                    <strong>Base Cases Exist</strong>
+                    <span>DP[N-1][M-1] = max(1, 1 − Grid[N-1][M-1]) — the destination cell provides a clean base case.</span>
+                </div>
+            </li>
+            <li>
+                <div class="check-num">6</div>
+                <div class="check-body">
+                    <strong>Optimal Solution Can Be Reconstructed</strong>
+                    <span>By tracing from DP[0][0] and always choosing the neighbor with lower energy requirement, the full optimal path is recoverable.</span>
+                </div>
+            </li>
+        </ul>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 5 — BRUTE FORCE
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="5">
+    <div class="content-block">
+        <div class="tag">Approach 1</div>
+        <h2><span style="color:var(--rose)">Brute Force</span> — Try Every Path</h2>
+        <div class="rule"></div>
+        <div class="two-col" style="margin-top:16px; align-items:start;">
+            <div>
+                <p style="font-size:0.88rem; color:var(--muted); margin-bottom:14px; line-height:1.6;">Enumerate all possible paths from (0,0) to (N-1,M-1), simulate the energy for each, and return the minimum starting energy found.</p>
+                <pre><span class="kw">function</span> <span class="fn">BruteForce</span>(grid):
+  bestEnergy ← <span class="nm">∞</span>
+
+  <span class="kw">for each</span> path P <span class="kw">from</span> (0,0) → (N-1,M-1):
+    energy ← <span class="fn">simulate</span>(P, grid)
+    bestEnergy ← <span class="fn">min</span>(bestEnergy, energy)
+
+  <span class="kw">return</span> bestEnergy
+
+<span class="fn">simulate</span>(path, grid):
+  minNeeded ← <span class="nm">1</span>
+  balance ← <span class="nm">0</span>
+  <span class="kw">for</span> cell (i,j) <span class="kw">from</span> end → start:
+    balance += grid[i][j]
+    minNeeded = <span class="fn">max</span>(minNeeded, <span class="nm">1</span> - balance)
+  <span class="kw">return</span> minNeeded</pre>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:14px;">
+                <div class="formula">
+                    <span style="font-size:0.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em;">Number of paths in N×M grid</span>
+                    <span class="f-main" style="margin-top:6px;">C(N+M−2, N−1)</span>
+                    <span class="f-note">= (N+M−2)! / ((N−1)! × (M−1)!)</span>
+                </div>
+                <div class="card" style="border-color:rgba(244,63,94,0.3);">
+                    <p style="font-size:0.75rem; color:var(--rose); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Why it fails</p>
+                    <ul class="bullet-list" style="gap:8px;">
+                        <li style="font-size:0.85rem;">Path count grows <strong>combinatorially</strong> — each grid size increase multiplies paths dramatically</li>
+                        <li style="font-size:0.85rem;">Same cell (i,j) is evaluated <strong>repeatedly</strong> by many different paths — wasted work</li>
+                        <li style="font-size:0.85rem;">For 15×15: over <strong style="color:var(--rose)">40 million paths</strong> to check</li>
+                    </ul>
+                </div>
+                <div class="card">
+                    <p style="font-size:0.78rem; color:var(--muted); margin-bottom:8px;">Time Complexity</p>
+                    <p style="font-size:1.2rem; color:var(--rose); font-weight:700; text-align:center;">
+                        O( C(N+M−2, N−1) × (N+M) )
+                    </p>
+                    <p style="font-size:0.75rem; color:var(--muted); text-align:center; margin-top:4px;">Exponential in grid dimensions</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 6 — EXPONENTIAL BLOWUP CHART
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="6">
+    <div class="content-block" style="max-width:860px;">
+        <div class="tag">Exponential Blowup</div>
+        <h2>BF Path Count <span class="accent">Explodes</span> — DP Stays Flat</h2>
+        <div class="rule"></div>
+        <p style="font-size:0.84rem; color:var(--muted); margin-bottom:16px;">Log-scale comparison of paths explored (BF) vs states filled (DP) across all valid grid sizes.</p>
+        <div style="display:flex; gap:14px; align-items:center; margin-bottom:14px; font-size:0.75rem;">
+            <span style="display:flex; align-items:center; gap:6px;"><span style="width:14px;height:14px;background:var(--rose);border-radius:3px;display:inline-block;opacity:0.85;"></span><strong>Brute Force</strong> paths — C(N+M−2, N−1)</span>
+            <span style="display:flex; align-items:center; gap:6px;"><span style="width:14px;height:14px;background:var(--emerald);border-radius:3px;display:inline-block;opacity:0.85;"></span><strong>DP</strong> states — N × M</span>
+            <span style="color:var(--muted);">(both bars: log₁₀ scale)</span>
+        </div>
+        <div id="pChart" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div class="divider" style="margin-top:16px;"></div>
+        <div class="three-col" style="margin-top:4px; text-align:center;">
+            <div class="stat-block"><span class="stat-num" style="color:var(--emerald);">6</span><div class="stat-label">BF paths — 3×3</div></div>
+            <div class="stat-block"><span class="stat-num" style="color:var(--gold);">48,620</span><div class="stat-label">BF paths — 10×10</div></div>
+            <div class="stat-block"><span class="stat-num" style="color:var(--rose);">40.1M</span><div class="stat-label">BF paths — 15×15</div></div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 7 — DP RECURRENCE
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="7">
+    <div class="content-block">
+        <div class="tag">Dynamic Programming</div>
+        <h2>The <span class="accent">Recurrence Relation</span></h2>
+        <div class="rule"></div>
+        <div class="two-col" style="margin-top:16px; align-items:start;">
+            <div style="display:flex; flex-direction:column; gap:16px;">
+                <div class="card" style="border-color:rgba(245,166,35,0.3);">
+                    <p style="font-size:0.75rem; color:var(--gold); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Key Insight — Fill Backwards</p>
+                    <p style="font-size:0.88rem; color:var(--text); line-height:1.6;">Instead of asking "how much energy to start?", ask: <strong>"how much energy do I need at cell (i,j) to survive from here?"</strong></p>
+                    <p style="font-size:0.85rem; color:var(--muted); margin-top:8px; line-height:1.5;">Fill the table from <strong style="color:var(--gold)">bottom-right → top-left</strong>. Each cell's answer depends only on its right and bottom neighbors — which are already computed.</p>
+                </div>
+                <div class="formula">
+                    <span style="font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em;">Recurrence</span>
+                    <span class="f-main" style="margin-top:6px; font-size:1.05rem;">DP[i][j] = max(1,  min(DP[i+1][j], DP[i][j+1]) − Grid[i][j])</span>
+                </div>
+                <div class="formula" style="background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.3);">
+                    <span style="font-size:0.75rem; color:var(--emerald); text-transform:uppercase; letter-spacing:0.1em;">Base Case</span>
+                    <span class="f-main" style="margin-top:6px; color:var(--emerald); font-size:1rem;">DP[N-1][M-1] = max(1, 1 − Grid[N-1][M-1])</span>
+                    <span class="f-note">Destination cell: must survive with at least 1 energy</span>
+                </div>
+            </div>
+            <div>
+                <div class="card" style="margin-bottom:14px;">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Meaning of DP[i][j]</p>
+                    <p style="font-size:0.88rem; color:var(--text); line-height:1.6;">The <strong>minimum energy the robot must have when entering cell (i,j)</strong> in order to survive and reach the destination.</p>
+                    <div class="divider"></div>
+                    <p style="font-size:0.88rem; color:var(--text); line-height:1.6;"><strong style="color:var(--gold)">Answer = DP[0][0]</strong> — the minimum energy needed at the starting cell.</p>
+                </div>
+                <div class="card">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Why max(1, …)?</p>
+                    <ul class="bullet-list" style="gap:8px;">
+                        <li style="font-size:0.85rem;">Even if a cell has a huge energy gain, the robot still needs at least <strong>1 energy to be alive</strong> when it enters</li>
+                        <li style="font-size:0.85rem;">Prevents DP[i][j] from being 0 or negative — the robot is always alive with energy ≥ 1</li>
+                    </ul>
+                </div>
+                <div class="card" style="margin-top:14px; border-color:rgba(244,63,94,0.25);">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:8px;">Why min(DP[i+1][j], DP[i][j+1])?</p>
+                    <p style="font-size:0.85rem; color:var(--text); line-height:1.5;">Robot chooses the <strong>safer neighbor</strong> — the direction requiring less incoming energy. We take the minimum to find the best move.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 8 — DP ALGORITHM
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="8">
+    <div class="content-block">
+        <div class="tag">Algorithm</div>
+        <h2>DP <span class="accent">Bottom-Up</span> Algorithm</h2>
+        <div class="rule"></div>
+        <div class="two-col" style="margin-top:16px; align-items:start;">
+            <div>
+<pre><span class="cm">// Fill DP table bottom-up</span>
+<span class="kw">function</span> <span class="fn">MinEnergy</span>(Grid, N, M):
+
+  <span class="cm">// 1. Base case: destination cell</span>
+  DP[N-1][M-1] = <span class="fn">max</span>(<span class="nm">1</span>, <span class="nm">1</span> - Grid[N-1][M-1])
+
+  <span class="cm">// 2. Fill last row (right → left)</span>
+  <span class="kw">for</span> j = M-2 <span class="kw">downto</span> <span class="nm">0</span>:
+    DP[N-1][j] = <span class="fn">max</span>(<span class="nm">1</span>, DP[N-1][j+1] - Grid[N-1][j])
+
+  <span class="cm">// 3. Fill last column (bottom → up)</span>
+  <span class="kw">for</span> i = N-2 <span class="kw">downto</span> <span class="nm">0</span>:
+    DP[i][M-1] = <span class="fn">max</span>(<span class="nm">1</span>, DP[i+1][M-1] - Grid[i][M-1])
+
+  <span class="cm">// 4. Fill remaining cells bottom-up</span>
+  <span class="kw">for</span> i = N-2 <span class="kw">downto</span> <span class="nm">0</span>:
+    <span class="kw">for</span> j = M-2 <span class="kw">downto</span> <span class="nm">0</span>:
+      best = <span class="fn">min</span>(DP[i+1][j], DP[i][j+1])
+      DP[i][j] = <span class="fn">max</span>(<span class="nm">1</span>, best - Grid[i][j])
+
+  <span class="kw">return</span> DP[<span class="nm">0</span>][<span class="nm">0</span>]  <span class="cm">// answer!</span></pre>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:14px;">
+                <div class="card" style="border-color:rgba(16,185,129,0.3);">
+                    <p style="font-size:0.75rem; color:var(--emerald); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Fill Order</p>
+                    <ol style="padding-left:18px; display:flex; flex-direction:column; gap:7px; font-size:0.87rem; color:var(--text);">
+                        <li>Base: destination cell (N-1, M-1)</li>
+                        <li>Last row: right → left</li>
+                        <li>Last column: bottom → up</li>
+                        <li>Interior: bottom-right → top-left</li>
+                        <li>Answer: DP[0][0]</li>
+                    </ol>
+                </div>
+                <div class="card">
+                    <p style="font-size:0.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Space &amp; Time</p>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:rgba(16,185,129,0.08); border-radius:8px;">
+                            <span style="font-size:0.85rem; color:var(--muted);">Time Complexity</span>
+                            <span style="font-size:1rem; font-weight:700; color:var(--emerald);">O(N × M)</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:rgba(16,185,129,0.08); border-radius:8px;">
+                            <span style="font-size:0.85rem; color:var(--muted);">Space Complexity</span>
+                            <span style="font-size:1rem; font-weight:700; color:var(--emerald);">O(N × M)</span>
+                        </div>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--muted); margin-top:10px; line-height:1.5;">Each cell computed exactly once. No redundant work. Optimal substructure guarantees correctness.</p>
+                </div>
+                <div class="card" style="border-color:rgba(245,166,35,0.3);">
+                    <p style="font-size:0.85rem; color:var(--text); line-height:1.5;">Path reconstruction: from DP[0][0], at each cell move to the neighbor (<strong style="color:var(--gold);">right or down</strong>) with the <em>lower DP value</em>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 9 — COMPLEXITY COMPARISON
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="9">
+    <div class="content-block">
+        <div class="tag">Analysis</div>
+        <h2>Complexity <span class="accent">Comparison</span></h2>
+        <div class="rule"></div>
+        <div class="two-col" style="margin-top:16px; align-items:start; gap:28px;">
+            <div>
+                <table class="c-table">
+                    <thead>
+                        <tr>
+                            <th>Grid Size</th>
+                            <th>BF Paths</th>
+                            <th>DP States</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>3 × 3</td><td class="bf-col">6</td><td class="dp-col">9</td></tr>
+                        <tr><td>5 × 5</td><td class="bf-col">70</td><td class="dp-col">25</td></tr>
+                        <tr><td>7 × 7</td><td class="bf-col">924</td><td class="dp-col">49</td></tr>
+                        <tr><td>10 × 10</td><td class="bf-col">48,620</td><td class="dp-col">100</td></tr>
+                        <tr><td>12 × 12</td><td class="bf-col">705,432</td><td class="dp-col">144</td></tr>
+                        <tr><td>14 × 14</td><td class="bf-col">10,400,600</td><td class="dp-col">196</td></tr>
+                        <tr><td style="color:var(--gold); font-weight:700;">15 × 15 (max)</td><td class="bf-col">40,116,600</td><td class="dp-col">225</td></tr>
+                    </tbody>
+                </table>
+                <p style="font-size:0.78rem; color:var(--muted); margin-top:12px; line-height:1.5;">
+                    Formula: BF = <strong style="color:var(--text);">C(N+M−2, N−1)</strong> &nbsp;|&nbsp; DP = <strong style="color:var(--text);">N × M</strong>
+                </p>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:16px;">
+                <div class="card" style="border-color:rgba(244,63,94,0.3);">
+                    <p style="font-size:0.75rem; color:var(--rose); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Brute Force</p>
+                    <p style="font-size:1.4rem; font-weight:700; color:var(--rose); text-align:center; margin-bottom:6px;">C(N+M−2, N−1)</p>
+                    <p style="font-size:0.83rem; color:var(--muted); text-align:center;">Combinatorial — grows exponentially<br>Impractical for grids larger than ~10×10</p>
+                </div>
+                <div class="card" style="border-color:rgba(16,185,129,0.3);">
+                    <p style="font-size:0.75rem; color:var(--emerald); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;">Dynamic Programming</p>
+                    <p style="font-size:1.4rem; font-weight:700; color:var(--emerald); text-align:center; margin-bottom:6px;">O(N × M)</p>
+                    <p style="font-size:0.83rem; color:var(--muted); text-align:center;">Polynomial — scales perfectly<br>15×15 → 225 operations vs 40 million</p>
+                </div>
+                <div style="background:rgba(245,166,35,0.08); border:1.5px solid rgba(245,166,35,0.3); border-radius:12px; padding:14px 18px; text-align:center;">
+                    <p style="font-size:0.78rem; color:var(--gold); font-weight:700; margin-bottom:6px;">Speedup at 15×15</p>
+                    <p style="font-size:2rem; font-weight:700; color:var(--gold);">~178,000×</p>
+                    <p style="font-size:0.75rem; color:var(--muted);">faster than Brute Force</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 10 — LIVE DEMO
+═══════════════════════════════════════════════ -->
+<section class="slide s-title" data-slide="10">
+    <div style="text-align:center; max-width:680px;">
+        <div class="tag">Live Demo</div>
+        <h2 style="text-align:center; font-size:2.4rem; margin-top:12px;">
+            See it <span class="accent">in action</span>
+        </h2>
+        <div class="rule" style="margin: 16px auto;"></div>
+        <p class="subtitle">Interactive visualization of both algorithms on a live grid — watch Brute Force explore all paths while DP fills the table in one pass.</p>
+        <a href="index.html" class="demo-link">🤖 Open Interactive Demo →</a>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-top:32px; text-align:left;">
+            <div class="card" style="padding:14px 16px;">
+                <p style="font-size:0.7rem; color:var(--gold); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:6px;">Step 1</p>
+                <p style="font-size:0.83rem; color:var(--text); line-height:1.5;">Randomize a grid &amp; adjust size (3×3 to 15×15) using the sliders</p>
+            </div>
+            <div class="card" style="padding:14px 16px;">
+                <p style="font-size:0.7rem; color:var(--rose); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:6px;">Step 2</p>
+                <p style="font-size:0.83rem; color:var(--text); line-height:1.5;">Run <strong>Brute Force</strong> — watch it enumerate paths &amp; see the path counter climb</p>
+            </div>
+            <div class="card" style="padding:14px 16px;">
+                <p style="font-size:0.7rem; color:var(--emerald); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:6px;">Step 3</p>
+                <p style="font-size:0.83rem; color:var(--text); line-height:1.5;">Run <strong>DP</strong> — watch the table fill bottom-up, then walk the optimal path</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════
+     SLIDE 11 — CONCLUSION
+═══════════════════════════════════════════════ -->
+<section class="slide s-dark" data-slide="11">
+    <div class="content-block" style="max-width:780px;">
+        <div class="tag">Conclusion</div>
+        <h2>Key <span class="accent">Takeaways</span></h2>
+        <div class="rule"></div>
+        <div class="concl" style="margin-top:20px;">
+            <div class="concl-item">
+                <div class="concl-icon">🎯</div>
+                <div class="concl-text">
+                    <strong>Unique Optimization Problem</strong>
+                    <span>Robot Energy Survival Path is a novel DP problem — minimize starting energy subject to survival constraints at every cell along the path.</span>
+                </div>
+            </div>
+            <div class="concl-item">
+                <div class="concl-icon">💣</div>
+                <div class="concl-text">
+                    <strong>Brute Force is Infeasible</strong>
+                    <span>C(N+M−2, N−1) paths grow exponentially. For a 15×15 grid: 40 million paths. No practical algorithm can afford this.</span>
+                </div>
+            </div>
+            <div class="concl-item">
+                <div class="concl-icon">⚡</div>
+                <div class="concl-text">
+                    <strong>DP Solves it in O(N×M)</strong>
+                    <span>By filling the table bottom-up with the recurrence DP[i][j] = max(1, min(DP[i+1][j], DP[i][j+1]) − Grid[i][j]), each cell is computed exactly once.</span>
+                </div>
+            </div>
+            <div class="concl-item">
+                <div class="concl-icon">📐</div>
+                <div class="concl-text">
+                    <strong>All 6 DP Conditions Satisfied</strong>
+                    <span>Optimization type ✓ Dependent subproblems ✓ Optimal substructure ✓ Recursive definition ✓ Base cases ✓ Reconstruction ✓</span>
+                </div>
+            </div>
+            <div class="concl-item">
+                <div class="concl-icon">🚀</div>
+                <div class="concl-text">
+                    <strong>~178,000× Speedup at 15×15</strong>
+                    <span>DP turns an exponentially hard problem into a simple polynomial-time table fill — demonstrating why Dynamic Programming is powerful.</span>
+                </div>
+            </div>
+        </div>
+        <div style="text-align:center; margin-top:24px;">
+            <span class="pill pill-gold">CS 702 — Design &amp; Analysis of Algorithms</span>
+            <span class="pill pill-emerald">Assignment 3 — May 2026</span>
+        </div>
+    </div>
+</section>
+
+</div><!-- /deck -->
+
+<!-- Navigation -->
+<div id="nav">
+    <button id="prevBtn" onclick="go(-1)" disabled>◀</button>
+    <span id="slideCounter">1 / 11</span>
+    <button id="nextBtn" onclick="go(1)">▶</button>
+    <a href="index.html" class="home-btn">🤖 Demo</a>
+</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const total = slides.length;
+let cur = 0;
+
+function go(dir) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(total - 1, cur + dir));
+    slides[cur].classList.add('active');
+    update();
+    if (cur === 5) buildPChart();
+}
+
+function update() {
+    document.getElementById('slideCounter').textContent = (cur+1) + ' / ' + total;
+    document.getElementById('prevBtn').disabled = cur === 0;
+    document.getElementById('nextBtn').disabled = cur === total - 1;
+    const pct = ((cur) / (total - 1) * 100).toFixed(1);
+    document.getElementById('progressBar').style.width = pct + '%';
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')  { e.preventDefault(); go(-1); }
+});
+
+/* ── Blowup chart (slide 6) ── */
+function buildPChart() {
+    const c = document.getElementById('pChart');
+    if (!c || c.children.length > 0) return;
+    const data = [
+        {s:'3×3',  bf:6,        dp:9},
+        {s:'4×4',  bf:20,       dp:16},
+        {s:'5×5',  bf:70,       dp:25},
+        {s:'6×6',  bf:252,      dp:36},
+        {s:'7×7',  bf:924,      dp:49},
+        {s:'8×8',  bf:3432,     dp:64},
+        {s:'9×9',  bf:12870,    dp:81},
+        {s:'10×10',bf:48620,    dp:100},
+        {s:'11×11',bf:184756,   dp:121},
+        {s:'12×12',bf:705432,   dp:144},
+        {s:'13×13',bf:2704156,  dp:169},
+        {s:'14×14',bf:10400600, dp:196},
+        {s:'15×15',bf:40116600, dp:225},
+    ];
+    const maxL = Math.log10(40116600);
+    function fmt(n){ return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':n; }
+    c.innerHTML = data.map(d => {
+        const bp = (Math.log10(d.bf)/maxL*100).toFixed(1);
+        const dp = (Math.log10(d.dp)/maxL*100).toFixed(1);
+        return `<div class="blowup-row">
+            <span class="blowup-label">${d.s}</span>
+            <div class="bar-wrap"><div class="bar-fill" style="width:${bp}%;background:#f43f5e;"></div><span class="bar-val">${fmt(d.bf)}</span></div>
+            <div class="bar-wrap"><div class="bar-fill" style="width:${dp}%;background:#10b981;"></div><span class="bar-val">${d.dp}</span></div>
+        </div>`;
+    }).join('');
+}
+
+update();
+</script>
+</body>
+</html>
